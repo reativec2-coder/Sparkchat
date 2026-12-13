@@ -1,7 +1,6 @@
 {
   "name": "SparkChat",
   "short_name": "SparkChat",
-  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

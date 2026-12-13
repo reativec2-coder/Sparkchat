@@ -16,5 +16,5 @@ export const FONTS = {
   hand: ["Handwritten", hand.className], pop: ["Bubble Pop", pop.className], type: ["Typewriter", type.className],
 } as const;
 export const SKINS = { glass: "Frosted", holo: "Holo", pixel: "8-Bit", neon: "Neon", sticky: "Sticky", comic: "Comic", gold: "Liquid Gold", matrix: "Matrix Rain" } as const;
-export const EFFECTS = { slam: "💥 Slam", loud: "📢 Loud", whisper: "🤫 Whisper", ink: "🫥 Invisible Ink", confetti: "🎉 Confetti", echo: "👥 Echo" } as const;
+export const EFFECTS = { slam: "💥 Slam", loud: "📢 Loud", whisper: "🤫 Whisper", ink: "🫥 Invisible Ink", confetti: "🎉 Confetti", echo: "👥 Echo", burn: "💣 Burn" } as const;
 export type Look = { font?: keyof typeof FONTS; skin?: keyof typeof SKINS };

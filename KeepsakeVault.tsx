@@ -85,9 +85,9 @@ export function Keepsake({ message: m, starred, onStar, children }: { message: T
   return (
     <div>
       {children}
-      <div className={`-mt-2 flex ${side}`}>
+      {m.style !== "burn" && <div className={`-mt-2 flex ${side}`}>
         <button type="button" aria-label="Star message" aria-pressed={starred} className="p-1 opacity-70" onClick={onStar}><Star size={16} fill={starred ? "currentColor" : "none"} /></button>
-      </div>
+      </div>}
     </div>
   );
 }

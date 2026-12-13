@@ -7,10 +7,11 @@ import { FONTS } from "@/lib/style";
 import { fireConfetti, shakeScreen } from "./EffectOverlay";
 import InvisibleInk from "./InvisibleInk";
 import Sticker from "./Sticker";
+import BurnMessage from "./BurnMessage";
 
 const BOOT = Date.now();
 const played = new Set<string>();
-type Props = { message: Message; onTap: (id: string, x: number, y: number) => boolean; onUnwrap: (id: string) => void; onRemix: (art: string) => void };
+type Props = { onLight: (id: string) => void; onGone: (id: string, mine: boolean) => void; message: Message; onTap: (id: string, x: number, y: number) => boolean; onUnwrap: (id: string) => void; onRemix: (art: string) => void };
 
 function Bouncy({ text }: { text: string }) {
   let n = 0;
@@ -27,7 +28,7 @@ function Bouncy({ text }: { text: string }) {
   );
 }
 
-export default function MessageBubble({ message: m, onTap, onUnwrap, onRemix }: Props) {
+export default function MessageBubble({ message: m, onTap, onUnwrap, onRemix, onLight, onGone }: Props) {
   const fresh = m.at > BOOT;
   const [peek, setPeek] = useState(false);
   const whisper = fresh && m.style === "whisper";
@@ -39,6 +40,8 @@ export default function MessageBubble({ message: m, onTap, onUnwrap, onRemix }: 
     if (m.style === "slam") window.setTimeout(shakeScreen, 180);
     if (m.style === "confetti") fireConfetti();
   }, [fresh, m.id, m.style]);
+
+  if (m.style === "burn") return <BurnMessage message={m} onLight={onLight} onGone={onGone} />;
 
   const from = !fresh ? false : whisper ? { scale: 0.3, filter: "blur(8px)" } : { opacity: 0, scale: m.style === "slam" ? 3 : 0.6, y: m.style === "slam" ? -80 : 20 };
 

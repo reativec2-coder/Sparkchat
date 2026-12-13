@@ -91,3 +91,7 @@ export const playCombo = () => {
   [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f * 1.5, 0.22, 0.2, i * 0.07, "square"));
   tone(120, 40, 0.6, 0.8, 0.45);
 };
+export const playFizzPoof = () => {
+  noise(6000, 500, 0.7, 0.45);
+  tone(240, 45, 0.35, 0.6, 0.1);
+};
