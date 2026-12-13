@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, renameSync } from "node:fs";
 
 const layout = {
   app: ["globals.css", "page.tsx", "motion.tsx", "layout.tsx"],
-  components: ["InvisibleInk.tsx", "EffectOverlay.tsx", "useVoice.ts", "DoodlePad.tsx", "Room.tsx", "StyleDrawer.tsx", "GhostPresence.tsx", "useChaos.ts", "Sticker.tsx", "MessageBubble.tsx"],
+  components: ["InvisibleInk.tsx", "EffectOverlay.tsx", "useVoice.ts", "DoodlePad.tsx", "Room.tsx", "StyleDrawer.tsx", "GhostPresence.tsx", "useChaos.ts", "Sticker.tsx", "MessageBubble.tsx", "KeepsakeVault.tsx"],
   lib: ["supabaseSync.ts", "style.ts", "soundEngine.ts", "useChat.ts"],
   public: ["sw.js", "manifest.json", "icon-180.png", "icon-192.png", "icon-512.png"],
 };

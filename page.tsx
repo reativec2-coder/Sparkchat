@@ -1,8 +1,9 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
-import { Send, Orbit, Pencil, Sticker as StickerIcon, Type, Users, Volume2, VolumeX, Wand2 } from "lucide-react";
+import { Archive, Send, Orbit, Pencil, Sticker as StickerIcon, Type, Users, Volume2, VolumeX, Wand2 } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import MessageBubble from "@/components/MessageBubble";
+import KeepsakeVault, { Keepsake, LockPicker, lockTime, useKeepsakes, type LockChoice } from "@/components/KeepsakeVault";
 import EffectOverlay from "@/components/EffectOverlay";
 import StyleDrawer from "@/components/StyleDrawer";
 import GhostPresence, { useTypingEnergy } from "@/components/GhostPresence";
@@ -20,6 +21,10 @@ type World = (typeof WORLDS)[number][0];
 
 export default function Page() {
   const { room, status, peers, cursor, sendCursor, messages, typing, send, sendDoodle, userSlap, unwrap } = useChat();
+  const vault = useKeepsakes(room, messages);
+  const [vaultOpen, setVaultOpen] = useState(false);
+  const [lock, setLock] = useState<LockChoice>("");
+  const [when, setWhen] = useState("");
   const [world, setWorld] = useState<World>("holo");
   const [quiet, setQuiet] = useState(false);
   const [text, setText] = useState("");
@@ -65,8 +70,12 @@ export default function Page() {
   };
   const submit = (style: Style) => {
     if (!text.trim()) return;
-    send(text.trim(), style, look);
+    const unlockAt = lockTime(lock, when);
+    if (lock === "custom" && !unlockAt) { setDrawer("effects"); return; } // needs a future time
+    const extra = { ...look, unlockAt };
+    send(text.trim(), style, extra);
     setText("");
+    setLock("");
     setDrawer(null);
   };
   const drop = (kind: StickerId, x: number, y: number) => {
@@ -82,11 +91,12 @@ export default function Page() {
   return (
     <main data-world={world} className="world relative flex h-dvh flex-col overflow-hidden">
       <div aria-hidden className="backdrop" />
-      <header className="glass relative z-20 m-3 mt-[max(.75rem,env(safe-area-inset-top))] flex items-center gap-2 rounded-3xl px-4 py-2">
+      <header className="glass relative z-20 m-3 mt-[max(.75rem,env(safe-area-inset-top))] flex flex-wrap items-center gap-2 rounded-3xl px-4 py-2">
         <h1 className="mr-auto text-lg font-semibold">{room ? "Secret room" : "Nova"} <span className="block text-xs opacity-70">{!room ? "solo demo" : status !== "live" ? status : peers ? "friend is here" : "waiting for friend"}</span></h1>
         {WORLDS.map(([id, name]) => (
           <button key={id} onClick={() => choose(id)} aria-pressed={world === id} className={`chip ${world === id ? "on" : ""}`}>{name}</button>
         ))}
+        <button aria-label="Keepsake vault" className="chip" onClick={() => setVaultOpen(true)}><Archive size={18} /></button>
         <button aria-label="Secret room" className="chip" onClick={() => setRooms(true)}><Users size={18} /></button>
         <button aria-label="Zero gravity" aria-pressed={chaos} className={`chip ${chaos ? "on" : ""}`} onClick={() => { if (!chaos) void askMotion(); setChaos(!chaos); }}><Orbit size={18} /></button>
         <button aria-label={quiet ? "Unmute" : "Mute"} className="p-1" onClick={() => { setMuted(!quiet); setQuiet(!quiet); }}>
@@ -97,8 +107,10 @@ export default function Page() {
       <section aria-live="polite" className="relative flex-1 overflow-y-auto overflow-x-hidden px-6">
         <div className="mx-auto max-w-xl py-4">
           {messages.map((m) => (
-            <MessageBubble key={m.id} message={m} onUnwrap={unwrap} onRemix={(base) => setPad({ base })}
-              onTap={(id, x, y) => { if (!armed) return false; userSlap(id, armed, x, y); setArmed(null); return true; }} />
+            <Keepsake key={m.id} message={m} starred={Boolean(vault.items[m.id]?.starred)} onStar={() => vault.toggle(m)}>
+              <MessageBubble message={m} onUnwrap={unwrap} onRemix={(base) => setPad({ base })}
+                onTap={(id, x, y) => { if (!armed) return false; userSlap(id, armed, x, y); setArmed(null); return true; }} />
+            </Keepsake>
           ))}
           <div ref={end} />
         </div>
@@ -106,6 +118,7 @@ export default function Page() {
 
       {room ? <PeerCursor cursor={cursor} send={sendCursor} energy={energy} /> : <GhostPresence typing={typing} />}
       {rooms && <RoomModal room={room} onClose={() => setRooms(false)} />}
+      {vaultOpen && <KeepsakeVault items={vault.items} onClose={() => setVaultOpen(false)} />}
       {pad && <DoodlePad base={pad.base} onClose={() => setPad(null)} onSend={(url) => { sendDoodle(url); setPad(null); }} />}
       {voice.mode !== "off" && (
         <div className="absolute inset-x-6 bottom-28 z-30 flex flex-col items-center gap-4">
@@ -123,6 +136,7 @@ export default function Page() {
       )}
       <footer className="glass relative z-20 m-3 mb-[max(.75rem,env(safe-area-inset-bottom))] rounded-3xl p-2">
         {drawer === "style" && <StyleDrawer look={look} onChange={(next) => { setLook(next); playPop(); try { localStorage.setItem("sparkchat:look", JSON.stringify(next)); } catch {} }} />}
+        {drawer === "effects" && <LockPicker choice={lock} custom={when} onChoice={setLock} onCustom={setWhen} />}
         {drawer === "effects" && (
           <div className="flex flex-wrap justify-center gap-2 pb-2" role="group" aria-label="Send effect">
             {(Object.keys(EFFECTS) as (keyof typeof EFFECTS)[]).map((id) => (
@@ -152,11 +166,11 @@ export default function Page() {
           <button type="button" aria-label="Style studio" aria-expanded={drawer === "style"} className="icon" onClick={() => { setDrawer(drawer === "style" ? null : "style"); setTray(false); setArmed(null); }}><Type size={20} /></button>
           <button type="button" aria-label="Doodle" className="icon" onClick={() => { setPad({}); setTray(false); setDrawer(null); }}><Pencil size={20} /></button>
           <input style={{ boxShadow: energy ? `0 0 ${energy * 22}px ${energy * 4}px hsl(${280 + energy * 80} 100% 60%)` : undefined, "--beat": `${1.2 - energy}s` } as React.CSSProperties}
-            value={text} aria-label="Message" placeholder="Say something"
+            value={text} aria-label="Message" placeholder={lock ? "Time capsule message" : "Say something"}
             title={thinking ? "Thinking…" : undefined} maxLength={500}
             onChange={(e) => { if (e.target.value.length > text.length) playPop(); setText(e.target.value); }}
             className={`min-w-0 flex-1 rounded-full px-2 py-2 text-base ${thinking ? "thinking" : energy ? "energized" : ""} ${look.skin ? `bubble skin-${look.skin} !max-w-full` : "bg-transparent"} ${look.font ? FONTS[look.font][1] : ""}`} />
-          <button type="button" aria-label="Send effects" aria-expanded={drawer === "effects"} className="icon" onClick={() => { setDrawer(drawer === "effects" ? null : "effects"); setTray(false); setArmed(null); }}><Wand2 size={20} /></button>
+          <button type="button" aria-label="Send effects and time lock" aria-expanded={drawer === "effects"} className="icon" onClick={() => { setDrawer(drawer === "effects" ? null : "effects"); setTray(false); setArmed(null); }}><Wand2 size={20} /></button>
           <button type="submit" aria-label="Send. Hold to shout" className="icon send"
             onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); held.current = false; hold.current = window.setTimeout(() => { held.current = true; setDrawer(null); setTray(false); buzz(30); void voice.start(); }, 350); }}
             onPointerUp={release} onPointerCancel={release}
