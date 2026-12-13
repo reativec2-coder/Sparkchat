@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+.world { --ink: #2b1650; --glass: rgb(255 255 255 / .5); --mine: #ff77c8; --theirs: #fff; --shadow: 0 8px 24px rgb(80 40 140 / .22); color: var(--ink); }
+.world[data-world="arcade"] { --ink: #eafcff; --glass: rgb(20 18 40 / .62); --mine: #7b2ff7; --theirs: #171c33; --shadow: 0 0 18px rgb(0 240 255 / .35); }
+.world[data-world="paper"] { --ink: #4a3426; --glass: rgb(255 250 238 / .75); --mine: #ffd9a0; --theirs: #fffdf7; --shadow: 0 6px 16px rgb(100 70 40 / .18); }
+
+.backdrop { position: absolute; inset: 0; pointer-events: none; }
+.backdrop::before, .backdrop::after { content: ""; position: absolute; inset: -20%; }
+[data-world="holo"] .backdrop { background: #dcd6ff; }
+[data-world="holo"] .backdrop::before { background: radial-gradient(at 20% 30%, #ffb3ec, transparent 45%), radial-gradient(at 80% 20%, #a8fff0, transparent 45%), radial-gradient(at 60% 80%, #ffe9a8, transparent 45%), radial-gradient(at 15% 85%, #9fc8ff, transparent 45%); animation: drift 14s ease-in-out infinite alternate; }
+[data-world="holo"] .backdrop::after { background: radial-gradient(circle at 30% 25%, #fff 0 4px, rgb(255 255 255 / .4) 12px, transparent 60px), radial-gradient(circle at 72% 62%, #fff 0 3px, rgb(255 255 255 / .35) 10px, transparent 48px); animation: drift 9s ease-in-out infinite alternate-reverse; }
+[data-world="arcade"] .backdrop { background: linear-gradient(rgb(0 240 255 / .09) 1px, transparent 1px) 0 0 / 32px 32px, linear-gradient(90deg, rgb(0 240 255 / .09) 1px, transparent 1px) 0 0 / 32px 32px, #07060f; }
+[data-world="arcade"] .backdrop::before { background: repeating-linear-gradient(transparent 0 70px, rgb(255 0 200 / .18) 71px, transparent 74px); animation: scan 4s ease-in-out infinite alternate; }
+[data-world="paper"] .backdrop { background: radial-gradient(#c9b59a 1.2px, transparent 1.6px) 0 0 / 22px 22px, #fbf3e2; box-shadow: inset 0 0 90px rgb(120 80 40 / .18); }
+[data-world="paper"] .backdrop::before { background: radial-gradient(at 30% 20%, rgb(255 255 255 / .7), transparent 45%); animation: drift 18s ease-in-out infinite alternate; }
+
+@keyframes drift { to { transform: translate(6%, 5%) rotate(8deg); } }
+@keyframes scan { from { opacity: .3; transform: translateY(-30px); } to { opacity: 1; transform: translateY(30px); } }
+
+.glass { background: var(--glass); backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5); border: 1px solid rgb(255 255 255 / .3); box-shadow: var(--shadow); }
+.bubble { position: relative; max-width: 80%; min-width: 7rem; padding: .85rem 1.1rem; border-radius: 1.6rem; box-shadow: var(--shadow); background: var(--theirs); }
+.bubble.me { background: var(--mine); border-bottom-right-radius: .4rem; }
+.bubble.nova { border-bottom-left-radius: .4rem; }
+.bubble.slam { font-size: 1.4rem; font-weight: 600; }
+.bubble.whisper { font-style: italic; font-size: .95rem; border: 2px dashed currentColor; }
+.chip { border-radius: 99px; padding: .25rem .5rem; font-size: .75rem; }
+.chip.on { background: var(--ink); color: var(--theirs); }
+.icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 99px; }
+.icon:active { transform: scale(.85); }
+.icon.send { background: var(--mine); }
+.sticker { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 40% 46% 42% 48%; border: 4px solid #fff; font-size: 36px; line-height: 1; background: linear-gradient(160deg, #fff 0 25%, #ffe066 55%, #ff8fab); box-shadow: 0 6px 12px rgb(0 0 0 / .3), inset 0 -5px 8px rgb(0 0 0 / .18), inset 0 5px 6px #fff; user-select: none; }
+.sticker b { display: grid; text-align: center; font-size: 17px; color: #c4003d; }
+.sticker small { font-size: 12px; }
+
+@media (prefers-reduced-motion: reduce) { .backdrop::before, .backdrop::after { animation: none !important; } }
+
+.bubble.skin-glass { background: var(--glass); backdrop-filter: blur(12px); border: 1px solid rgb(255 255 255 / .7); }
+.bubble.skin-holo { background: linear-gradient(120deg, #ffb3ec, #b8c6ff, #a8fff0, #ffe9a8); color: #2b1650; }
+.bubble.skin-pixel { border-radius: 0; background: #fff; color: #111; margin: 4px; box-shadow: 0 -4px #111, 0 4px #111, -4px 0 #111, 4px 0 #111; }
+.bubble.skin-neon { background: #0b0716; color: #eafcff; border: 2px solid #0ff; box-shadow: 0 0 14px #0ff, inset 0 0 10px #f0f; }
+.bubble.skin-sticky { background: #fff27a; color: #463a00; border-radius: 2px; }
+.bubble.skin-sticky::after { content: ""; position: absolute; right: 0; bottom: 0; border: 9px solid #d9c52f; border-right-color: transparent; border-bottom-color: transparent; }
+.bubble.skin-comic { background: radial-gradient(rgb(0 0 0 / .14) 1.5px, transparent 2px) 0 0 / 9px 9px, #fff; color: #111; border: 4px solid #111; }
+.send { -webkit-touch-callout: none; user-select: none; }
+
+.orb { width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #c58bff 55%, #5b2bd9); box-shadow: 0 0 24px 8px rgb(180 120 255 / .7); }
+.thinking { animation: think 1.4s ease-in-out infinite; }
+.energized { animation: think var(--beat) ease-in-out infinite; }
+@keyframes think { 50% { filter: brightness(1.35); } }
+.shout { animation: shout .12s linear infinite; }
+@keyframes shout { 25% { translate: var(--amp) 0; } 75% { translate: calc(var(--amp) * -1) 1px; } }
+@media (prefers-reduced-motion: reduce) { .shout, .energized, .thinking { animation: none; } }
