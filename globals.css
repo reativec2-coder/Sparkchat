@@ -50,3 +50,15 @@
 .shout { animation: shout .12s linear infinite; }
 @keyframes shout { 25% { translate: var(--amp) 0; } 75% { translate: calc(var(--amp) * -1) 1px; } }
 @media (prefers-reduced-motion: reduce) { .shout, .energized, .thinking { animation: none; } }
+
+.bubble.skin-gold { background: linear-gradient(115deg, #8a5a00, #ffd75e 25%, #fff6c2 40%, #d99a00 60%, #ffe27a 80%, #8a5a00); background-size: 220% 100%; color: #3a2400; animation: liquid 3s linear infinite; }
+.bubble.skin-matrix { background: repeating-linear-gradient(0deg, transparent 0 9px, rgb(0 255 90 / .28) 14px, transparent 18px), repeating-linear-gradient(90deg, #001a07 0 11px, #003b12 12px 14px); color: #b6ffc8; text-shadow: 0 0 6px #00ff5a; animation: rain 1.2s linear infinite; }
+@keyframes liquid { to { background-position: -220% 0; } }
+@keyframes rain { to { background-position: 0 36px, 0 0; } }
+.world[data-world="neon"] { --ink: #fdf0ff; --glass: rgb(45 8 60 / .62); --mine: #d1008f; --theirs: #240b36; --shadow: 0 0 20px rgb(255 0 190 / .45); }
+[data-world="neon"] .backdrop { background: radial-gradient(at 20% 15%, #5b0a78, transparent 55%), radial-gradient(at 85% 85%, #00677a, transparent 55%), #12031f; }
+.world[data-world="cosmos"] { --ink: #fff6d8; --glass: rgb(16 14 48 / .62); --mine: #6b4ce6; --theirs: #14123a; --shadow: 0 0 20px rgb(255 214 110 / .35); }
+[data-world="cosmos"] .backdrop { background: radial-gradient(#fff 1px, transparent 1.6px) 0 0 / 47px 53px, radial-gradient(#ffd76e 1px, transparent 2px) 13px 29px / 89px 97px, radial-gradient(at 70% 25%, #3b1f7a, transparent 55%), #070620; }
+.dot::after { content: ""; position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 99px; background: #ff2d6f; box-shadow: 0 0 0 2px #fff; }
+.icon.dot { position: relative; }
+@media (prefers-reduced-motion: reduce) { .bubble.skin-gold, .bubble.skin-matrix { animation: none; } }

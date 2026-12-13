@@ -76,3 +76,18 @@ export const playSlap = () => {
   noise(1800, 400, 0.11, 0.8);
   tone(220, 70, 0.12, 0.5);
 };
+export const playPurr = () => {
+  for (let i = 0; i < 12; i++) tone(95, 70, 0.07, 0.22, i * 0.055, "sawtooth");
+  tone(660, 880, 0.18, 0.08, 0.1);
+};
+export const playDrumroll = () => {
+  for (let t = 0, gap = 0.11; t < 1.15; t += gap, gap = Math.max(0.035, gap * 0.9)) noise(260, 180, 0.07, 0.25 + t * 0.35, t);
+};
+export const playZap = () => {
+  tone(1400, 180, 0.14, 0.25, 0, "square");
+  noise(4000, 1200, 0.08, 0.3);
+};
+export const playCombo = () => {
+  [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f * 1.5, 0.22, 0.2, i * 0.07, "square"));
+  tone(120, 40, 0.6, 0.8, 0.45);
+};

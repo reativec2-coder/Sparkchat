@@ -9,6 +9,11 @@ import StyleDrawer from "@/components/StyleDrawer";
 import GhostPresence, { useTypingEnergy } from "@/components/GhostPresence";
 import DoodlePad from "@/components/DoodlePad";
 import { useVoice } from "@/components/useVoice";
+import ChatPet from "@/components/ChatPet";
+import GachaDrop from "@/components/GachaDrop";
+import NudgeTrigger from "@/components/NudgeTrigger";
+import DailyRecapModal from "@/components/DailyRecapModal";
+import { dayKey, isLocked, useSpark } from "@/lib/useSpark";
 import { askMotion, useChaos } from "@/components/useChaos";
 import { PeerCursor, RoomModal } from "@/components/Room";
 import { EFFECTS, FONTS, type Look } from "@/lib/style";
@@ -16,11 +21,14 @@ import Sticker from "@/components/Sticker";
 import { playPop, setMuted } from "@/lib/soundEngine";
 import { buzz, STICKERS, useChat, type StickerId, type Style } from "@/lib/useChat";
 
-const WORLDS = [["holo", "Y2K"], ["arcade", "Arcade"], ["paper", "Paper"]] as const;
+const WORLDS = [["holo", "Y2K", 0], ["arcade", "Arcade", 0], ["paper", "Paper", 0], ["neon", "Neon City", 2], ["cosmos", "Cosmos", 3]] as const;
 type World = (typeof WORLDS)[number][0];
 
 export default function Page() {
-  const { room, status, peers, cursor, sendCursor, messages, typing, send, sendDoodle, userSlap, unwrap } = useChat();
+  const chat = useChat();
+  const { room, status, peers, cursor, sendCursor, messages, typing, send, sendDoodle, userSlap, unwrap } = chat;
+  const spark = useSpark(chat);
+  const [recap, setRecap] = useState(false);
   const vault = useKeepsakes(room, messages);
   const [vaultOpen, setVaultOpen] = useState(false);
   const [lock, setLock] = useState<LockChoice>("");
@@ -63,6 +71,10 @@ export default function Page() {
   }, []);
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [messages.length, typing]);
 
+  const themes = WORLDS.filter(([, , need]) => spark.stage >= need);
+  const theme = WORLDS.find(([id]) => id === world)!;
+  const daily = `d${dayKey()}`;
+  const capsule = (key: string) => <GachaDrop claim={spark.claims[key]} onOpen={() => spark.open(key)} />;
   const choose = (id: World) => {
     setWorld(id);
     playPop();
@@ -93,9 +105,9 @@ export default function Page() {
       <div aria-hidden className="backdrop" />
       <header className="glass relative z-20 m-3 mt-[max(.75rem,env(safe-area-inset-top))] flex flex-wrap items-center gap-2 rounded-3xl px-4 py-2">
         <h1 className="mr-auto text-lg font-semibold">{room ? "Secret room" : "Nova"} <span className="block text-xs opacity-70">{!room ? "solo demo" : status !== "live" ? status : peers ? "friend is here" : "waiting for friend"}</span></h1>
-        {WORLDS.map(([id, name]) => (
-          <button key={id} onClick={() => choose(id)} aria-pressed={world === id} className={`chip ${world === id ? "on" : ""}`}>{name}</button>
-        ))}
+        <button aria-label={`Theme: ${theme[1]}. Tap to change`} className="chip on" onClick={() => choose(themes[(themes.findIndex(([id]) => id === world) + 1) % themes.length][0])}>🎨 {theme[1]}</button>
+        <NudgeTrigger solo={!room} poke={chat.poke} onPoke={chat.onPoke} send={chat.nudge} />
+        <button aria-label="Today's Vibe Story" className="chip" onClick={() => setRecap(true)}>📸 Story</button>
         <button aria-label="Keepsake vault" className="chip" onClick={() => setVaultOpen(true)}><Archive size={18} /></button>
         <button aria-label="Secret room" className="chip" onClick={() => setRooms(true)}><Users size={18} /></button>
         <button aria-label="Zero gravity" aria-pressed={chaos} className={`chip ${chaos ? "on" : ""}`} onClick={() => { if (!chaos) void askMotion(); setChaos(!chaos); }}><Orbit size={18} /></button>
@@ -104,14 +116,20 @@ export default function Page() {
         </button>
       </header>
 
+      <ChatPet spark={spark} />
+
       <section aria-live="polite" className="relative flex-1 overflow-y-auto overflow-x-hidden px-6">
-        <div className="mx-auto max-w-xl py-4">
+        <div className="mx-auto max-w-xl pb-4 pt-16">
           {messages.map((m) => (
-            <Keepsake key={m.id} message={m} starred={Boolean(vault.items[m.id]?.starred)} onStar={() => vault.toggle(m)}>
+            <div key={m.id}>
+            <Keepsake message={m} starred={Boolean(vault.items[m.id]?.starred)} onStar={() => vault.toggle(m)}>
               <MessageBubble message={m} onUnwrap={unwrap} onRemix={(base) => setPad({ base })}
                 onTap={(id, x, y) => { if (!armed) return false; userSlap(id, armed, x, y); setArmed(null); return true; }} />
             </Keepsake>
+            {m.capsule && capsule(`m${m.id}`)}
+            </div>
           ))}
+          {chat.base && !spark.claims[daily]?.old && capsule(daily)}
           <div ref={end} />
         </div>
       </section>
@@ -119,6 +137,7 @@ export default function Page() {
       {room ? <PeerCursor cursor={cursor} send={sendCursor} energy={energy} /> : <GhostPresence typing={typing} />}
       {rooms && <RoomModal room={room} onClose={() => setRooms(false)} />}
       {vaultOpen && <KeepsakeVault items={vault.items} onClose={() => setVaultOpen(false)} />}
+      {recap && <DailyRecapModal messages={messages} mood={spark.mood} stage={spark.stage} onClose={() => setRecap(false)} />}
       {pad && <DoodlePad base={pad.base} onClose={() => setPad(null)} onSend={(url) => { sendDoodle(url); setPad(null); }} />}
       {voice.mode !== "off" && (
         <div className="absolute inset-x-6 bottom-28 z-30 flex flex-col items-center gap-4">
@@ -135,7 +154,7 @@ export default function Page() {
         </div>
       )}
       <footer className="glass relative z-20 m-3 mb-[max(.75rem,env(safe-area-inset-bottom))] rounded-3xl p-2">
-        {drawer === "style" && <StyleDrawer look={look} onChange={(next) => { setLook(next); playPop(); try { localStorage.setItem("sparkchat:look", JSON.stringify(next)); } catch {} }} />}
+        {drawer === "style" && <StyleDrawer owned={spark.owned} look={look} onChange={(next) => { setLook(next); playPop(); try { localStorage.setItem("sparkchat:look", JSON.stringify(next)); } catch {} }} />}
         {drawer === "effects" && <LockPicker choice={lock} custom={when} onChoice={setLock} onCustom={setWhen} />}
         {drawer === "effects" && (
           <div className="flex flex-wrap justify-center gap-2 pb-2" role="group" aria-label="Send effect">
@@ -149,7 +168,7 @@ export default function Page() {
             <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} className="pb-2">
               <p className="pb-1 text-center text-xs">{armed ? "Now tap a spot on a bubble" : "Drag onto a bubble, or tap then tap"}</p>
               <div className="grid grid-cols-6 place-items-center">
-                {(Object.keys(STICKERS) as StickerId[]).map((kind) => (
+                {(Object.keys(STICKERS) as StickerId[]).filter((kind) => !isLocked(kind, spark.owned)).map((kind) => (
                   <motion.button key={kind} drag dragSnapToOrigin whileDrag={{ scale: 1.4, zIndex: 50 }} whileTap={{ scale: 0.9 }}
                     onTap={() => { setArmed(armed === kind ? null : kind); buzz(10); playPop(); }}
                     onDragEnd={(_, info) => drop(kind, info.point.x - window.scrollX, info.point.y - window.scrollY)}
@@ -162,8 +181,8 @@ export default function Page() {
           )}
         </AnimatePresence>
         <form className="flex items-center gap-1" onSubmit={(e: FormEvent) => { e.preventDefault(); submit("normal"); }}>
-          <button type="button" aria-label="Sticker tray" aria-expanded={tray} className="icon" onClick={() => { setTray(!tray); setDrawer(null); setArmed(null); playPop(); }}><StickerIcon size={20} /></button>
-          <button type="button" aria-label="Style studio" aria-expanded={drawer === "style"} className="icon" onClick={() => { setDrawer(drawer === "style" ? null : "style"); setTray(false); setArmed(null); }}><Type size={20} /></button>
+          <button type="button" aria-label="Sticker tray" aria-expanded={tray} className={`icon ${spark.unseen.sticker ? "dot" : ""}`} onClick={() => { spark.see("sticker"); setTray(!tray); setDrawer(null); setArmed(null); playPop(); }}><StickerIcon size={20} /></button>
+          <button type="button" aria-label="Style studio" aria-expanded={drawer === "style"} className={`icon ${spark.unseen.style ? "dot" : ""}`} onClick={() => { spark.see("style"); setDrawer(drawer === "style" ? null : "style"); setTray(false); setArmed(null); }}><Type size={20} /></button>
           <button type="button" aria-label="Doodle" className="icon" onClick={() => { setPad({}); setTray(false); setDrawer(null); }}><Pencil size={20} /></button>
           <input style={{ boxShadow: energy ? `0 0 ${energy * 22}px ${energy * 4}px hsl(${280 + energy * 80} 100% 60%)` : undefined, "--beat": `${1.2 - energy}s` } as React.CSSProperties}
             value={text} aria-label="Message" placeholder={lock ? "Time capsule message" : "Say something"}

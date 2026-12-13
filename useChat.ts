@@ -12,11 +12,18 @@ export const STICKERS = {
   fire: { face: "🔥", label: "Fire" },
   crown: { face: "👑", label: "Crown" },
   lol: { face: "😂", label: "Cry-laugh" },
+  // unlocked from Mystery Gacha Capsules
+  ufo: { face: "🛸", label: "UFO" },
+  cat: { face: "🐱", label: "Pixel Cat" },
+  dragon: { face: "🐉", label: "Dragon" },
 } as const;
 export type StickerId = keyof typeof STICKERS;
+export type SparkEvent = { id: string; kind: "claim" | "vibe"; key: string; prize?: string; vibe?: string; day: string; from?: "me" | "nova" };
+export type Base = { msgs: number; slaps: number };
+export const SOLO_KEY = "sparkchat:solo-spark";
 export type Slap = { id: string; kind: StickerId; x: number; y: number; rot: number; at: number };
 export type Style = "normal" | "slam" | "loud" | "whisper" | "ink" | "confetti" | "echo" | "gift" | "doodle";
-export type Message = Look & { doodle?: string; energy?: number; id: string; from: "me" | "nova"; text: string; style: Style; at: number; opened?: boolean; stickers: Slap[] };
+export type Message = Look & { doodle?: string; energy?: number; id: string; from: "me" | "nova"; text: string; style: Style; at: number; opened?: boolean; capsule?: boolean; stickers: Slap[] };
 
 const KEY = "sparkchat:v1";
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -43,6 +50,13 @@ export function useChat() {
   const [peers, setPeers] = useState(0);
   const [cursor, setCursor] = useState<Cursor | null>(null);
   const sendCursor = useCallback((c: Cursor) => link.current?.cursor(c), []);
+  const [base, setBase] = useState<Base | null>(null);
+  const [events, setEvents] = useState<SparkEvent[]>([]);
+  const [poke, setPoke] = useState<{ n: number; big: boolean }>({ n: 0, big: false });
+  const count = useRef(0);
+  const counted = useRef(new Set<string>());
+  const addEvent = useCallback((e: SparkEvent) => setEvents((all) => (all.some((x) => x.id === e.id) ? all : [...all, e])), []);
+  const onPoke = useCallback((big: boolean) => setPoke((p) => ({ n: p.n + 1, big })), []);
   const later = useCallback((fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)); }, []);
 
   useEffect(() => {
@@ -53,8 +67,17 @@ export function useChat() {
       const add = (m: Message) => setMessages((all) => (all.some((x) => x.id === m.id) ? all : [...all, m]));
       link.current = connectRoom(code, {
         status: setStatus, peers: (n) => { setPeers(n); if (!n) setCursor(null); }, cursor: setCursor,
-        history: (past) => setMessages((live) => [...past, ...live.filter((m) => !past.some((p) => p.id === m.id))]),
+        history: (past, totals, pastEvents) => {
+          past.forEach((m) => counted.current.add(m.id));
+          count.current = Math.max(count.current, totals.msgs);
+          setMessages((live) => [...past, ...live.filter((m) => !past.some((p) => p.id === m.id))]);
+          pastEvents.forEach(addEvent);
+          setBase((b) => b ?? totals);
+        },
+        event: addEvent,
+        nudge: onPoke,
         message: (m) => {
+          if (!counted.current.has(m.id)) { counted.current.add(m.id); count.current++; }
           add(m);
           if (m.style === "slam") sfx.playSlam(); else if (m.style === "whisper") sfx.playShimmer(); else sfx.playPop();
           buzz(15);
@@ -72,6 +95,11 @@ export function useChat() {
       if (Array.isArray(parsed)) saved = parsed;
     } catch {}
     setMessages(saved.length ? saved : [message("nova", "hi!! I'm Nova ✨ slap a sticker on me"), message("nova", "I got you a little something", "gift")]);
+    let solo = { msgs: 0, slaps: 0, events: [] as SparkEvent[] };
+    try { solo = { ...solo, ...JSON.parse(localStorage.getItem(SOLO_KEY) ?? "{}") }; } catch {}
+    count.current = solo.msgs;
+    setEvents(solo.events);
+    setBase({ msgs: solo.msgs, slaps: solo.slaps });
     setReady(true);
     const pending = timers.current;
     return () => pending.forEach(clearTimeout);
@@ -94,7 +122,9 @@ export function useChat() {
     setTyping(true);
     later(() => {
       setTyping(false);
-      setMessages((all) => [...all, message("nova", text, style)]);
+      const reply = message("nova", text, style);
+      if (++count.current % 5 === 0) reply.capsule = true;
+      setMessages((all) => [...all, reply]);
       if (style === "slam") sfx.playSlam();
       else if (style === "whisper") sfx.playShimmer();
       else sfx.playPop();
@@ -103,13 +133,15 @@ export function useChat() {
   }, [later]);
 
   const send = useCallback((text: string, style: Style, look: Look & { energy?: number }) => {
-    const mine = { ...message("me", text, style), ...look };
+    const mine: Message = { ...message("me", text, style), ...look };
+    counted.current.add(mine.id);
+    if (++count.current % 5 === 0) mine.capsule = true;
     setMessages((all) => [...all, mine]);
     if (style === "slam") { sfx.playSlam(); buzz([50, 30, 80]); }
     else if (style === "whisper") { sfx.playShimmer(); buzz(10); }
     else { sfx.playPop(); buzz(15); }
     if (link.current) { void link.current.message(mine); return; }
-    if (Math.random() < 0.65) later(() => slap(mine.id, pick(Object.keys(STICKERS) as StickerId[]), 15 + Math.random() * 70, Math.random() * 30), 700);
+    if (Math.random() < 0.65) later(() => slap(mine.id, pick((Object.keys(STICKERS) as StickerId[]).slice(0, 6)), 15 + Math.random() * 70, Math.random() * 30), 700);
     const reply = pick(REPLIES.find(([rule]) => rule.test(text))![1]);
     novaSays(reply, pick<Style>(["normal", "normal", "normal", "slam", "whisper"]));
   }, [later, slap, novaSays]);
@@ -121,6 +153,8 @@ export function useChat() {
 
   const sendDoodle = useCallback((url: string) => {
     const mine: Message = { ...message("me", "", "doodle"), doodle: url };
+    counted.current.add(mine.id);
+    if (++count.current % 5 === 0) mine.capsule = true;
     setMessages((all) => [...all, mine]);
     sfx.playPop();
     if (link.current) { void link.current.message(mine); return; }
@@ -139,5 +173,13 @@ export function useChat() {
     buzz([20, 20, 20, 20, 60]);
   }, []);
 
-  return { room, status, peers, cursor, sendCursor, messages, typing, send, sendDoodle, userSlap, unwrap };
+  /** false means the friend claimed it first */
+  const emitEvent = useCallback(async (e: SparkEvent) => {
+    if (link.current && !(await link.current.event(e))) return false;
+    addEvent({ ...e, from: e.from ?? "me" });
+    return true;
+  }, [addEvent]);
+  const nudge = useCallback((big: boolean) => link.current?.nudge(big), []);
+
+  return { base, events, emitEvent, poke, nudge, onPoke, room, status, peers, cursor, sendCursor, messages, typing, send, sendDoodle, userSlap, unwrap };
 }

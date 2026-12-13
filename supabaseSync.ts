@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import type { Message, Slap } from "./useChat";
+import type { Base, Message, Slap, SparkEvent } from "./useChat";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -8,7 +8,9 @@ export const supabaseReady = Boolean(url && key);
 export type Cursor = { x: number; y: number; energy: number };
 export type Status = "solo" | "connecting" | "live" | "error";
 type Handlers = {
-  history: (messages: Message[]) => void;
+  history: (messages: Message[], totals: Base, events: SparkEvent[]) => void;
+  event: (event: SparkEvent) => void;
+  nudge: (big: boolean) => void;
   message: (message: Message) => void;
   sticker: (messageId: string, sticker: Slap) => void;
   cursor: (cursor: Cursor) => void;
@@ -39,21 +41,25 @@ export function connectRoom(room: string, on: Handlers) {
 
   async function load() {
     await ready;
-    const [messages, stickers] = await Promise.all([
-      db.from("messages").select().order("created_at", { ascending: false }).limit(80),
+    const [messages, stickers, total, events] = await Promise.all([
+      db.from("messages").select().is("body->>kind", null).order("created_at", { ascending: false }).limit(80),
       db.from("stickers").select(),
+      db.from("messages").select("id", { count: "exact", head: true }).is("body->>kind", null),
+      db.from("messages").select().not("body->>kind", "is", null).order("created_at", { ascending: false }).limit(1000),
     ]);
-    if (messages.error || stickers.error) return on.status("error");
+    if (messages.error || stickers.error || total.error || events.error) return on.status("error");
     on.history(messages.data.reverse().map((row) => ({
       ...(row.body as Message),
       from: from(row.sender),
       at: Date.parse(row.created_at),
       stickers: stickers.data.filter((s) => s.message_id === row.id).map((s) => ({ ...(s.body as Slap), at: 0 })),
-    })));
+    })), { msgs: total.count ?? messages.data.length, slaps: stickers.data.length }, events.data.map((row) => ({ ...(row.body as SparkEvent), from: from(row.sender) })));
   }
 
   channel
     .on("broadcast", { event: "message" }, ({ payload }) => on.message({ ...payload.message, from: from(payload.sender), at: Date.now() }))
+    .on("broadcast", { event: "spark" }, ({ payload }) => on.event({ ...payload.event, from: from(payload.sender) }))
+    .on("broadcast", { event: "nudge" }, ({ payload }) => on.nudge(Boolean(payload.big)))
     .on("broadcast", { event: "sticker" }, ({ payload }) => on.sticker(payload.messageId, { ...payload.sticker, at: Date.now() }))
     .on("broadcast", { event: "cursor" }, ({ payload }) => on.cursor(payload as Cursor))
     .on("presence", { event: "sync" }, () => on.peers(Object.keys(channel.presenceState()).filter((id) => id !== me).length))
@@ -77,6 +83,15 @@ export function connectRoom(room: string, on: Handlers) {
       check(await db.from("stickers").insert({ id: sticker.id, room, message_id: messageId, body: sticker }));
     },
     cursor: (cursor: Cursor) => emit("cursor", cursor),
+    nudge: (big: boolean) => emit("nudge", { big }),
+    /** The row id is the primary key, so only the first friend to insert wins. */
+    async event(event: SparkEvent) {
+      await ready;
+      const { error } = await db.from("messages").insert({ id: event.id, room, sender: me, body: event });
+      if (error) { if (error.code !== "23505") on.status("error"); return false; }
+      emit("spark", { sender: me, event });
+      return true;
+    },
     close: () => void db.removeChannel(channel),
   };
 }
