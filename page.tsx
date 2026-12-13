@@ -9,6 +9,8 @@ import StyleDrawer from "@/components/StyleDrawer";
 import GhostPresence, { useTypingEnergy } from "@/components/GhostPresence";
 import DoodlePad from "@/components/DoodlePad";
 import { useVoice } from "@/components/useVoice";
+import PushOptIn from "@/components/PushOptIn";
+import AmbientStatus, { useViewport } from "@/components/AmbientStatus";
 import ChatPet from "@/components/ChatPet";
 import GachaDrop from "@/components/GachaDrop";
 import NudgeTrigger from "@/components/NudgeTrigger";
@@ -29,6 +31,7 @@ export default function Page() {
   const { room, status, peers, cursor, sendCursor, messages, typing, send, sendDoodle, userSlap, unwrap } = chat;
   const spark = useSpark(chat);
   const [recap, setRecap] = useState(false);
+  const viewport = useViewport();
   const vault = useKeepsakes(room, messages);
   const [vaultOpen, setVaultOpen] = useState(false);
   const [lock, setLock] = useState<LockChoice>("");
@@ -101,7 +104,7 @@ export default function Page() {
   };
 
   return (
-    <main data-world={world} className="world relative flex h-dvh flex-col overflow-clip">
+    <main data-world={world} style={viewport} className="world relative flex h-dvh flex-col overflow-clip">
       <div aria-hidden className="backdrop" />
       <header className="glass relative z-20 m-3 mt-[max(.75rem,env(safe-area-inset-top))] flex flex-wrap items-center gap-2 rounded-3xl px-4 py-2">
         <h1 className="mr-auto text-lg font-semibold">{room ? "Secret room" : "Nova"} <span className="block text-xs opacity-70">{!room ? "solo demo" : status !== "live" ? status : peers ? "friend is here" : "waiting for friend"}</span></h1>
@@ -114,6 +117,8 @@ export default function Page() {
         <button aria-label={quiet ? "Unmute" : "Mute"} className="p-1" onClick={() => { setMuted(!quiet); setQuiet(!quiet); }}>
           {quiet ? <VolumeX size={20} /> : <Volume2 size={20} />}
         </button>
+        <AmbientStatus chat={chat} />
+        <PushOptIn room={room} />
       </header>
 
       <ChatPet spark={spark} />
@@ -123,7 +128,7 @@ export default function Page() {
           {messages.map((m) => (
             <div key={m.id}>
             <Keepsake message={m} starred={Boolean(vault.items[m.id]?.starred)} onStar={() => vault.toggle(m)}>
-              <MessageBubble message={m} onUnwrap={unwrap} onRemix={(base) => setPad({ base })}
+              <MessageBubble message={m} onLight={chat.lightFuse} onGone={chat.destroy} onUnwrap={unwrap} onRemix={(base) => setPad({ base })}
                 onTap={(id, x, y) => { if (!armed) return false; userSlap(id, armed, x, y); setArmed(null); return true; }} />
             </Keepsake>
             {m.capsule && capsule(`m${m.id}`)}
