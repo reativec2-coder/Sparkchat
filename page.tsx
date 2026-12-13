@@ -61,7 +61,7 @@ export default function Page() {
     try { setLook(JSON.parse(localStorage.getItem("sparkchat:look") ?? "{}") ?? {}); } catch {}
     if (process.env.NODE_ENV === "production") navigator.serviceWorker?.register("/sw.js").catch(() => {});
   }, []);
-  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [messages.length, typing]);
+  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [messages.length, typing]);
 
   const choose = (id: World) => {
     setWorld(id);
@@ -89,7 +89,7 @@ export default function Page() {
   };
 
   return (
-    <main data-world={world} className="world relative flex h-dvh flex-col overflow-hidden">
+    <main data-world={world} className="world relative flex h-dvh flex-col overflow-clip">
       <div aria-hidden className="backdrop" />
       <header className="glass relative z-20 m-3 mt-[max(.75rem,env(safe-area-inset-top))] flex flex-wrap items-center gap-2 rounded-3xl px-4 py-2">
         <h1 className="mr-auto text-lg font-semibold">{room ? "Secret room" : "Nova"} <span className="block text-xs opacity-70">{!room ? "solo demo" : status !== "live" ? status : peers ? "friend is here" : "waiting for friend"}</span></h1>
